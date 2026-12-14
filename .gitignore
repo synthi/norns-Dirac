@@ -6,3 +6,5 @@ build/
 # The shipped plugins (tools/make-prebuilt.sh) are the only .so files tracked:
 # ;install never compiles, so Dirac, Noether and Varia must all be in the repo.
 !ugen/prebuilt/*.so
+# Same for the Fates-built copies (see fates-armhf/README.md).
+!fates-armhf/*.so

@@ -7,8 +7,77 @@ and a reverb, in one chain you can reorder while it plays.
 **v0.13.0 beta.** For norns and norns shield (32-bit norns images, which is all
 of them today). Developed on a norns shield with a Raspberry Pi 4B.
 
-[Install](#install) · [Playing it](#playing-it) ·
-[Units and parameters](#units-and-parameters) · [MIDI](#midi)
+[Fates (Buster armv7l)](#fates-buster-armv7l-read-first) · [Install](#install) ·
+[Playing it](#playing-it) · [Units and parameters](#units-and-parameters) ·
+[MIDI](#midi)
+
+---
+
+## Fates (Buster armv7l): read first
+
+**The prebuilt engine that ships with the upstream repo does not load on
+Fates norns.** Okyeron Fates images (for example `fates250926`) run
+Raspbian Buster, and the bundled `ugen/prebuilt/*.so` fail to load there,
+so the script dies with an engine error. This fork carries two ways to get
+a working engine on a Fates. On official norns and norns shield images the
+upstream install works as described below and none of this is needed.
+
+### Quick install on Fates (no compiling)
+
+The `fates-armhf/` folder in this repo carries the three plugins compiled
+natively on a Fates — `Dirac.so`, `Noether.so`, `Varia.so`, their
+SuperCollider classes and a `BUILD` marker. They were verified on the same
+kind of unit: `dlopen` succeeds for all three and scsynth's boot log
+reports no plugin problem.
+
+1. In maiden: `;install https://github.com/synthi/norns-Dirac`
+   (clones this repo into `~/dust/code/`).
+2. SSH in — `ssh we@fates.local`, password `sleep` on okyeron images — and
+   copy the plugins over. Do this **before** opening the script; if you
+   already opened it, the same command replaces the bad binaries:
+
+   ```
+   d=$(find ~/dust/code -maxdepth 1 -type d -iname 'norns-dirac' | head -1); mkdir -p ~/.local/share/SuperCollider/Extensions/Dirac && cp "$d"/fates-armhf/*.so "$d"/fates-armhf/*.sc "$d"/fates-armhf/BUILD ~/.local/share/SuperCollider/Extensions/Dirac/
+   ```
+
+   The `BUILD` file starts with `source build`, which is exactly what the
+   script's first-run installer looks for to leave an engine in place.
+   Do not delete it, or the installer will overwrite these files with the
+   incompatible prebuilt ones.
+3. SYSTEM > RESTART, then load **norns-dirac**.
+
+### Or build the engine on the Fates itself
+
+The Fates image already ships g++ 8 and the SuperCollider headers
+(`/usr/local/include/SuperCollider`), so the engine builds on the unit:
+
+```
+cd ~/dust/code/norns-dirac/ugen && make install
+```
+
+This fork's `ugen/Makefile` also accepts how Buster's `file` tool labels
+the freshly linked plugins ("pie executable"): that wording is a false
+positive — `readelf -h` reports `Type: DYN (Shared object file)` and the
+objects `dlopen` fine — but upstream's sanity check greps only for
+`shared object` and rejects the build. On an unpatched Makefile, run this
+once before `make install`:
+
+```
+sed -i "s/grep -q 'shared object'/grep -qE 'shared object|pie executable'/" ugen/Makefile
+```
+
+`make install` verifies by `dlopen` before installing and stamps `BUILD`
+as a source build, so the auto-installer won't replace the binaries. Then
+SYSTEM > RESTART. See `fates-armhf/README.md` for the full details.
+
+### About the prebuilt engine on Fates
+
+Why the upstream binaries fail on Buster was never pinned down: their
+glibc/libstdc++ requirements were checked on device and are satisfied.
+Building natively (or using `fates-armhf/`) sidesteps the problem, and the
+Makefile's load verification proves the result before installing.
+
+---
 
 ## What it is
 
@@ -353,7 +422,8 @@ ways that look like script bugs. (Only matters if you log in over SSH.)
 
 ### Building the engine yourself
 
-Only needed on a 64-bit norns image, or to work on the code: on the norns,
+Only needed on a 64-bit norns image, a Fates (see the Fates note at the top
+of this README), or to work on the code: on the norns,
 
 ```
 cd ~/dust/code/norns-dirac/ugen && make install
